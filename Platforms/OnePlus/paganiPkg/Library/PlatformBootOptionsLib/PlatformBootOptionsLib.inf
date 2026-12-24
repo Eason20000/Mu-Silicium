@@ -1,0 +1,26 @@
+## @file
+#  Pagani platform boot options: expose the RAM-only Linux boot application.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = PlatformBootOptionsLib
+  FILE_GUID                      = 7B7A09D2-5B18-4F0D-9C6B-2F1A1E9D4A73
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  LIBRARY_CLASS                  = PlatformBootOptionsLib|DXE_DRIVER
+
+[Sources]
+  PlatformBootOptionsLib.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  SiliciumPkg/SiliciumPkg.dec
+
+[LibraryClasses]
+  MemoryAllocationLib
+
+[Guids]
+  gPaganiLinuxBootAppFileGuid
