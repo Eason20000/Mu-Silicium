@@ -16,7 +16,11 @@
 #include <Library/TimerLib.h>
 #include <Library/HobLib.h>
 
+#include <Guid/PaganiLinuxBoot.h>
+
 #include "Sec.h"
+
+extern UINT64  gSecEntryArgs[4];
 
 #ifndef MDEPKG_NDEBUG
 STATIC
@@ -118,6 +122,39 @@ SecMain (VOID)
     return;
   }
 
+  DEBUG ((EFI_D_WARN, "PAGANI: SEC args x1=0x%lx x2=0x%lx x3=0x%lx\n",
+          gSecEntryArgs[1], gSecEntryArgs[2], gSecEntryArgs[3]));
+
+  // Publish the BootShim embedded payload descriptor as a HOB.  Only trust a
+  // payload that is wholly inside the platform "Kernel" reserved region.
+  if ((gSecEntryArgs[3] == PAGANI_EMBEDDED_PAYLOAD_MAGIC) &&
+      (gSecEntryArgs[1] != 0) && (gSecEntryArgs[2] != 0))
+  {
+    EFI_MEMORY_REGION_DESCRIPTOR  KernelRegion;
+    PAGANI_EMBEDDED_PAYLOAD_HOB   Payload;
+
+    ZeroMem (&KernelRegion, sizeof (KernelRegion));
+    Status = LocateMemoryRegionByName ("Kernel", &KernelRegion);
+    if (!EFI_ERROR (Status) &&
+        (KernelRegion.Length != 0) &&
+        (gSecEntryArgs[1] >= KernelRegion.Address) &&
+        (gSecEntryArgs[2] <= KernelRegion.Length) &&
+        ((gSecEntryArgs[1] - KernelRegion.Address) <=
+         (KernelRegion.Length - gSecEntryArgs[2])))
+    {
+      Payload.Base = gSecEntryArgs[1];
+      Payload.Size = gSecEntryArgs[2];
+      BuildGuidDataHob (&gPaganiEmbeddedPayloadHobGuid, &Payload, sizeof (Payload));
+      DEBUG ((EFI_D_WARN, "PAGANI: embedded payload at 0x%lx size 0x%lx\n",
+              Payload.Base, Payload.Size));
+    } else {
+      DEBUG ((EFI_D_ERROR,
+              "PAGANI: payload 0x%lx/0x%lx outside Kernel region 0x%lx/0x%lx\n",
+              gSecEntryArgs[1], gSecEntryArgs[2],
+              KernelRegion.Address, KernelRegion.Length));
+    }
+  }
+
   // Build CPU HOB
   BuildCpuHob (ArmGetPhysicalAddressBits (), PcdGet8 (PcdPrePiCpuIoSize));
 
@@ -150,6 +187,11 @@ SecMain (VOID)
 VOID
 SecEntry (VOID)
 {
+  // Flush the BootShim argument block before the FD cache range is invalidated
+  // below.  gSecEntryArgs lives in the FD image and is written in
+  // ModuleEntryPoint.S before caches are disabled.
+  WriteBackDataCacheRange ((VOID *)gSecEntryArgs, sizeof (gSecEntryArgs));
+
   // Disable Data Cache
   ArmDisableDataCache ();
 

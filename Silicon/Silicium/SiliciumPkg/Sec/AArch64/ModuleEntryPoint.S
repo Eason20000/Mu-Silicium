@@ -13,6 +13,12 @@
 .set CTRL_SPAN_BIT, BIT23
 
 ASM_FUNC (_ModuleEntryPoint)
+  // Preserve the arguments handed over by BootShim:
+  //   x0 = stock bootloader DT pointer, x1..x3 = embedded payload (base, size, magic)
+  adr   x4, ASM_PFX (gSecEntryArgs)
+  stp   x0, x1, [x4]
+  stp   x2, x3, [x4, #16]
+
   // Do Platform Specific Initialization
   bl    ASM_PFX (PlatformAssemblyInitialize)
 
@@ -61,3 +67,9 @@ ASM_PFX (MainEntryPoint):
 
   // Do Infinite Spin
   b     .
+
+  // Arguments x0..x3 of the previous stage, written once at entry
+  .align 3
+  .global ASM_PFX (gSecEntryArgs)
+ASM_PFX (gSecEntryArgs):
+  .quad 0, 0, 0, 0
