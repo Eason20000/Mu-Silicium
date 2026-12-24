@@ -113,12 +113,25 @@ AdvanceNewLine (
 
   // Verify Y Position
   if (CurrentPosition->YPos >= MaxPosition.YPos) {
-    // Clear Frame Buffer
-    ZeroMem ((VOID *)FbBase, FB_WIDTH * FB_HEIGHT * FB_BPP);
+    // M5.1g: scroll up one text line instead of clearing the whole screen, so
+    // the latest debug markers stay visible during diagnosis.
+    UINT32  ShorterDimension = (FB_WIDTH < FB_HEIGHT) ? FB_WIDTH : FB_HEIGHT;
+    UINT32  GlyphFontScale   = (ShorterDimension < 426) ? 1 : (ShorterDimension / 426);
+    UINTN   LineHeight       = (UINTN)(FONT_HEIGHT - 4) * GlyphFontScale;
+    UINTN   StrideBytes      = (UINTN)FB_WIDTH * FB_BPP;
+    UINTN   LineBytes        = StrideBytes * LineHeight;
+    UINTN   TotalBytes       = LineBytes * MaxPosition.YPos;
+    UINTN   Offset;
 
-    // Reset X & Y Position
+    for (Offset = 0; Offset + LineBytes < TotalBytes; Offset += StrideBytes) {
+      CopyMem ((UINT8 *)FbBase + Offset, (UINT8 *)FbBase + Offset + LineBytes, StrideBytes);
+    }
+
+    ZeroMem ((UINT8 *)FbBase + TotalBytes - LineBytes, LineBytes);
+
+    // Reset X, keep the cursor on the last text row.
     CurrentPosition->XPos = 0;
-    CurrentPosition->YPos = 0;
+    CurrentPosition->YPos = MaxPosition.YPos - 1;
   }
 }
 

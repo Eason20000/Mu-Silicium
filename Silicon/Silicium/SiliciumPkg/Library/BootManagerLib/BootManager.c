@@ -17,9 +17,11 @@
 #include <Library/MsBootOptionsLib.h>
 #include <Library/BootGraphicsLib.h>
 #include <Library/BootGraphics.h>
+#include <Library/DxeServicesLib.h>
 #include <Library/PrintLib.h>
 
 #include <Configuration/BootDevices.h>
+#include <Guid/PaganiLinuxBoot.h>
 
 #include "BootManager.h"
 
@@ -34,10 +36,20 @@ STATIC UINTN YPos = 0;
 //
 STATIC CONST CHAR8 *ComboMessage = "[Volume Up] Boot Manager";
 
+STATIC EFI_DEVICE_PATH_PROTOCOL mDirectEndDevicePath = {
+  END_DEVICE_PATH_TYPE,
+  END_ENTIRE_DEVICE_PATH_SUBTYPE,
+  {
+    (UINT8)(END_DEVICE_PATH_LENGTH),
+    (UINT8)((END_DEVICE_PATH_LENGTH) >> 8)
+  }
+};
+
 VOID
 EFIAPI
 PlatformBootManagerBeforeConsole ()
 {
+  DEBUG ((EFI_D_ERROR, "PAGANI_M51: BeforeConsole start\n"));
   // Signal End Of DXE
   EfiEventGroupSignal (&gEfiEndOfDxeEventGroupGuid);
 
@@ -58,6 +70,7 @@ PlatformBootManagerBeforeConsole ()
 
   // Initialise USB controller
   EfiEventGroupSignal (&gUsbControllerInitGuid);
+  DEBUG ((EFI_D_ERROR, "PAGANI_M51: BeforeConsole done\n"));
 }
 
 VOID
@@ -105,6 +118,8 @@ PlatformBootManagerAfterConsole ()
   EFI_STATUS                    Status      = EFI_SUCCESS;
   EFI_GRAPHICS_OUTPUT_PROTOCOL *GopProtocol = NULL;
 
+  DEBUG ((EFI_D_ERROR, "PAGANI_M51: AfterConsole start\n"));
+
   // Post Setup GOP
   PostGopSetup (&GopProtocol);
 
@@ -113,21 +128,70 @@ PlatformBootManagerAfterConsole ()
   if (EFI_ERROR (Status)) {
     DEBUG ((EFI_D_ERROR, "%a: Failed to Display Boot Logo! Status = %r\n", __FUNCTION__, Status));
   }
+  DEBUG ((EFI_D_ERROR, "PAGANI_M51: logo displayed status=%r\n", Status));
 
-  // Register Key Callback
+  // M5.1i diagnostic: M5.1h stopped between the logo marker and this point.
+  // Bypass the post-logo UI/keypad/event-group callbacks for this run and go
+  // straight to the direct PaganiLinuxBoot attempt below.  Keep explicit
+  // markers so the screen shows whether this point is reached.
+  DEBUG ((EFI_D_ERROR, "PAGANI_M51: post-logo bypass key/deviceBM\n"));
+  /* M5.1i bypassed:
   Status = RegisterKeyCallback ((EFI_DEVICE_PATH_PROTOCOL *)&KeypadDevicePath);
   if (!EFI_ERROR (Status) && GopProtocol != NULL) {
-    // Set Screen Resolution
     UINT32 ScreenWidth  = GopProtocol->Mode->Info->HorizontalResolution;
     UINT32 ScreenHeight = GopProtocol->Mode->Info->VerticalResolution;
-
-    // Set Combo Message Position
     XPos = (ScreenWidth - AsciiStrLen (ComboMessage) * EFI_GLYPH_WIDTH) / 2;
     YPos = ScreenHeight * 48 / 50;
   }
-
-  // Execute Secondary After Console
   DeviceBootManagerAfterConsole ();
+  */
+  DEBUG ((EFI_D_ERROR, "PAGANI_M51: AfterConsole done (bypassed)\n"));
+
+  // M5.1h diagnostic: bypass BDS boot options / variables / MsBootPolicy and
+  // directly load + start PaganiLinuxBoot from the FV.
+  {
+    EFI_STATUS  DirectStatus;
+    VOID        *AppBuffer;
+    UINTN       AppSize;
+    EFI_HANDLE  DirectHandle;
+
+    AppBuffer    = NULL;
+    AppSize      = 0;
+    DirectHandle = NULL;
+
+    DEBUG ((EFI_D_ERROR, "PAGANI_M51: direct app section begin\n"));
+    DirectStatus = GetSectionFromAnyFv (
+                     &gPaganiLinuxBootAppFileGuid,
+                     EFI_SECTION_PE32,
+                     0,
+                     &AppBuffer,
+                     &AppSize
+                     );
+    DEBUG ((EFI_D_ERROR, "PAGANI_M51: direct app section status=%r size=0x%lx\n",
+            DirectStatus, (UINT64)AppSize));
+    if (!EFI_ERROR (DirectStatus) && (AppBuffer != NULL)) {
+      DirectStatus = gBS->LoadImage (
+                           FALSE,
+                           gImageHandle,
+                           &mDirectEndDevicePath,
+                           AppBuffer,
+                           AppSize,
+                           &DirectHandle
+                           );
+      DEBUG ((EFI_D_ERROR, "PAGANI_M51: direct app LoadImage status=%r handle=%p\n",
+              DirectStatus, DirectHandle));
+      if (!EFI_ERROR (DirectStatus)) {
+        DEBUG ((EFI_D_ERROR, "PAGANI_M51: direct app StartImage begin handle=%p\n",
+                DirectHandle));
+        DirectStatus = gBS->StartImage (DirectHandle, NULL, NULL);
+        DEBUG ((EFI_D_ERROR, "PAGANI_M51: direct app StartImage returned status=%r\n",
+                DirectStatus));
+      }
+      FreePool (AppBuffer);
+    }
+    DEBUG ((EFI_D_ERROR, "PAGANI_M51: direct app attempt finished status=%r\n",
+            DirectStatus));
+  }
 }
 
 VOID
@@ -188,6 +252,10 @@ PlatformBootManagerWaitCallback (IN UINT16 TimeoutRemain)
   // Get Timeout Time
   UINT16 Timeout = PcdGet16 (PcdPlatformBootTimeOut);
 
+  if (TimeoutRemain == 0) {
+    DEBUG ((EFI_D_ERROR, "PAGANI_M51: BDS wait timeout\n"));
+  }
+
   // Check Remaining Timeout
   if (TimeoutRemain == Timeout || TimeoutRemain == 0) {
     // Set Draw Color
@@ -207,20 +275,34 @@ PlatformBootManagerUnableToBoot ()
 {
   EFI_STATUS Status;
 
+  DEBUG ((EFI_D_ERROR, "PAGANI_M51: UnableToBoot start\n"));
+
   // Execute Secondary Unable To Boot
   DeviceBootManagerUnableToBoot ();
 
+  // M5.1g diagnostic hold: keep the debug markers on screen instead of drawing
+  // the black NO_BOOT_OS graphic, stalling 10s and shutting down, so the last
+  // boot stage can be photographed after the run.
+  DEBUG ((EFI_D_ERROR, "PAGANI_M51: UnableToBoot diagnostic hold\n"));
+  for (;;) {
+    gBS->Stall (1000000);
+  }
+
   // Display No Boot OS Logo
   Status = DisplayBootGraphic (BG_NO_BOOT_OS);
+  DEBUG ((EFI_D_ERROR, "PAGANI_M51: NO_BOOT_OS logo status=%r\n", Status));
   if (EFI_ERROR (Status)) {
     DEBUG ((EFI_D_ERROR, "%a: Failed to Display No Boot OS Logo! Status = %r\n", __FUNCTION__, Status));
     Print (L"No Operating System Found! Please make sure that an OS is Installed.\n");
   }
 
   // Wait 10s
+  DEBUG ((EFI_D_ERROR, "PAGANI_M51: UnableToBoot stall 10s start\n"));
   gBS->Stall (10000000);
+  DEBUG ((EFI_D_ERROR, "PAGANI_M51: UnableToBoot stall 10s done\n"));
 
   // Shutdown
+  DEBUG ((EFI_D_ERROR, "PAGANI_M51: ResetSystem shutdown\n"));
   gRT->ResetSystem (EfiResetShutdown, EFI_SUCCESS, 0, NULL);
 
   // Do Cpu Dead Loop
