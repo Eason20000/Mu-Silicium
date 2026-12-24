@@ -98,12 +98,15 @@ READ_LOCK_STATUS   = TRUE
   # IORT DT
   INF QcomPkg/Drivers/IortDtDxe/IortDtDxe.inf
 
-  # Device Tree
-  #INF EmbeddedPkg/Drivers/DtPlatformDxe/DtPlatformDxe.inf
-  #FILE FREEFORM = 25462CDA-221F-47DF-AC1D-259CFAA4E326 {
-  #  SECTION RAW = paganiPkg/FdtBlob/sm8750-oneplus-pagani.dtb
-  #  SECTION UI = "DeviceTreeBlob"
-  #}
+  # Device Tree (mainline pagani FDT for the Linux EFI stub)
+  INF EmbeddedPkg/Drivers/DtPlatformDxe/DtPlatformDxe.inf
+  FILE FREEFORM = 25462CDA-221F-47DF-AC1D-259CFAA4E326 {
+    SECTION RAW = paganiPkg/FdtBlob/sm8750-oneplus-pagani.dtb
+    SECTION UI = "DeviceTreeBlob"
+  }
+
+  # M5.1 zero-write Linux boot application
+  INF paganiPkg/Applications/PaganiLinuxBoot/PaganiLinuxBoot.inf
 
   !include QcomPkg/Extra.fdf.inc
 

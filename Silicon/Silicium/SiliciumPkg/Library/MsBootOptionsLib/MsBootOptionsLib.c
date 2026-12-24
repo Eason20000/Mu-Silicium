@@ -189,6 +189,7 @@ RegisterFvBootOption (
   Status = CreateFvBootOption (FileGuid, Description, &NewOption, Attributes, OptionalData, OptionalDataSize);
   if (EFI_ERROR (Status)) {
     DEBUG ((EFI_D_ERROR, "%a: Failed to Create a New FV Boot Option! Status = %r\n", __FUNCTION__, Status));
+    DEBUG ((EFI_D_ERROR, "PAGANI_M51: CreateFvBootOption failed guid=%08x status=%r\n", (UINT32)FileGuid->Data1, Status));
     return Status;
   }
 
@@ -214,6 +215,8 @@ RegisterFvBootOption (
   if (OptionIndex == -1) {
     // Add Boot Load Option Variable
     Status = EfiBootManagerAddLoadOptionVariable (&NewOption, Position);
+    DEBUG ((EFI_D_ERROR, "PAGANI_M51: AddLoadOption guid=%08x status=%r num=%u\n",
+            (UINT32)FileGuid->Data1, Status, NewOption.OptionNumber));
     if (EFI_ERROR (Status)) {
       DEBUG ((EFI_D_ERROR, "%a: Failed to Add New Boot Load Option Variable! Status = %r\n", __FUNCTION__, Status));
 
@@ -226,6 +229,8 @@ RegisterFvBootOption (
   } else {
     // Update Boot Option Number
     NewOption.OptionNumber = BootOptions[OptionIndex].OptionNumber;
+    DEBUG ((EFI_D_ERROR, "PAGANI_M51: existing option guid=%08x num=%u\n",
+            (UINT32)FileGuid->Data1, NewOption.OptionNumber));
   }
 
   // Free Buffers
@@ -242,19 +247,25 @@ MsBootOptionsLibRegisterDefaultBootOptions ()
   EFI_PLATFORM_BOOT_OPTION *BootOption;
   UINT8                     BootOptionCount;
 
+  DEBUG ((EFI_D_ERROR, "PAGANI_M51: MsBootOptions register start\n"));
+
+  // Get Platform Boot Options
+  GetPlatformBootOptions (&BootOption, &BootOptionCount);
+
+  // Register Platform Boot Options first (pagani: RAM-only Linux boot entry)
+  for (UINT8 i = 0; i < BootOptionCount; i++) {
+    RegisterFvBootOption (BootOption[i].AppGuid, BootOption[i].AppName, (UINTN)-1, BootOption[i].LoadAttribute, NULL, 0);
+  }
+
+  DEBUG ((EFI_D_ERROR, "PAGANI_M51: platform boot option registered\n"));
+
   // Register Default Boot Options
   RegisterFvBootOption (&gMsBootPolicyFileGuid,              L"Internal Storage",  (UINTN)-1, LOAD_OPTION_ACTIVE, (UINT8 *)"SSD", sizeof ("SSD"));
   RegisterFvBootOption (&gMsBootPolicyFileGuid,              L"USB Storage",       (UINTN)-1, LOAD_OPTION_ACTIVE, (UINT8 *)"USB", sizeof ("USB"));
   RegisterFvBootOption (FixedPcdGetPtr (PcdUfpLoaderFile),   L"FFU Mode",          (UINTN)-1, LOAD_OPTION_HIDDEN, NULL, 0);
   RegisterFvBootOption (FixedPcdGetPtr (PcdMassStorageFile), L"Mass Storage Mode", (UINTN)-1, LOAD_OPTION_HIDDEN, NULL, 0);
 
-  // Get Platform Boot Options
-  GetPlatformBootOptions (&BootOption, &BootOptionCount);
-
-  // Register Platform Boot Options
-  for (UINT8 i = 0; i < BootOptionCount; i++) {
-    RegisterFvBootOption (BootOption[i].AppGuid, BootOption[i].AppName, (UINTN)-1, BootOption[i].LoadAttribute, NULL, 0);
-  }
+  DEBUG ((EFI_D_ERROR, "PAGANI_M51: default boot options registered\n"));
 
   // Free Buffer
   if (BootOption != NULL) {

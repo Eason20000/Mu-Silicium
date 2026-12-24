@@ -69,6 +69,13 @@
   #
   gQcomPkgTokenSpaceGuid.PcdPlatformType|"LA"
 
+  #
+  # M5.1b DEBUG diagnostics: keep framebuffer text output short (errors/warnings)
+  #
+!if $(TARGET) == DEBUG
+  gEfiMdePkgTokenSpaceGuid.PcdDebugPrintErrorLevel|0x80000002
+!endif
+
 [LibraryClasses]
   #
   # Memory Libraries
@@ -79,8 +86,11 @@
   # QCOM Libraries
   #
   ConfigurationMapLib|paganiPkg/Library/ConfigurationMapLib/ConfigurationMapLib.inf
+  PlatformBootOptionsLib|paganiPkg/Library/PlatformBootOptionsLib/PlatformBootOptionsLib.inf
 
 [Components]
+  paganiPkg/Applications/PaganiLinuxBoot/PaganiLinuxBoot.inf
+
   #
   # ACPI Tables
   #

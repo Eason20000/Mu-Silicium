@@ -1,0 +1,2 @@
+Compiled mainline pagani DTB from linux-perpetua f30a764cf4b01476d0f89a6286055dc2b76366bb $W/out-clean/arch/arm64/boot/dts/qcom/sm8750-oneplus-pagani.dtb
+sha256: 8e232a381c4a9185fa37e27651cbddb8b5c6006363f629aa3a6e1ca788e8d1f7

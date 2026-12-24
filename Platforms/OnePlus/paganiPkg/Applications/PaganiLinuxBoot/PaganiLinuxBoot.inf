@@ -1,0 +1,45 @@
+## @file
+#  Pagani RAM-only Linux boot application (EFI stub + initrd handoff).
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = PaganiLinuxBoot
+  FILE_GUID                      = 3B069D0A-6DC6-4ABC-895D-B90B994D6121
+  MODULE_TYPE                    = UEFI_APPLICATION
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = PaganiLinuxBootMain
+
+[Sources]
+  PaganiLinuxBoot.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  EmbeddedPkg/EmbeddedPkg.dec
+  SiliciumPkg/SiliciumPkg.dec
+
+[LibraryClasses]
+  UefiApplicationEntryPoint
+  UefiBootServicesTableLib
+  UefiLib
+  BaseLib
+  BaseMemoryLib
+  DebugLib
+  MemoryAllocationLib
+  DxeServicesLib
+  HobLib
+  PrintLib
+
+[Guids]
+  gFdtTableGuid
+  gDtPlatformDefaultDtbFileGuid
+  gPaganiEmbeddedPayloadHobGuid
+  gPaganiLinuxBootAppFileGuid
+
+[Protocols]
+  gEfiLoadedImageProtocolGuid
+  gEfiLoadFile2ProtocolGuid
+  gEfiDevicePathProtocolGuid
