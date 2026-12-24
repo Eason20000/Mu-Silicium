@@ -36,6 +36,7 @@
   MsBootOptionsLib
   BootGraphicsLib
   DevicePathLib
+  DxeServicesLib
   PrintLib
 
 [Pcd]
@@ -44,6 +45,7 @@
 [Guids]
   gEfiEndOfDxeEventGroupGuid
   gUsbControllerInitGuid
+  gPaganiLinuxBootAppFileGuid
 
 [Protocols]
   gKeypadDeviceProtocolGuid

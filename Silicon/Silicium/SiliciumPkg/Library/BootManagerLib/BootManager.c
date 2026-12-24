@@ -17,9 +17,11 @@
 #include <Library/MsBootOptionsLib.h>
 #include <Library/BootGraphicsLib.h>
 #include <Library/BootGraphics.h>
+#include <Library/DxeServicesLib.h>
 #include <Library/PrintLib.h>
 
 #include <Configuration/BootDevices.h>
+#include <Guid/PaganiLinuxBoot.h>
 
 #include "BootManager.h"
 
@@ -33,6 +35,15 @@ STATIC UINTN YPos = 0;
 // BDS Combo Message
 //
 STATIC CONST CHAR8 *ComboMessage = "[Volume Up] Boot Manager";
+
+STATIC EFI_DEVICE_PATH_PROTOCOL mDirectEndDevicePath = {
+  END_DEVICE_PATH_TYPE,
+  END_ENTIRE_DEVICE_PATH_SUBTYPE,
+  {
+    (UINT8)(END_DEVICE_PATH_LENGTH),
+    (UINT8)((END_DEVICE_PATH_LENGTH) >> 8)
+  }
+};
 
 VOID
 EFIAPI
@@ -126,8 +137,52 @@ PlatformBootManagerAfterConsole ()
     YPos = ScreenHeight * 48 / 50;
   }
 
-  // Execute Secondary After Console
-  DeviceBootManagerAfterConsole ();
+  // Pagani: DeviceBootManagerAfterConsole() signals the gSdCardInitGuid event
+  // group and hangs/crashes before returning on this platform. Skip it and
+  // start the RAM-only Linux loader directly from the firmware volume instead.
+  {
+    EFI_STATUS  DirectStatus;
+    VOID        *AppBuffer;
+    UINTN       AppSize;
+    EFI_HANDLE  DirectHandle;
+
+    AppBuffer    = NULL;
+    AppSize      = 0;
+    DirectHandle = NULL;
+
+    DirectStatus = GetSectionFromAnyFv (
+                     &gPaganiLinuxBootAppFileGuid,
+                     EFI_SECTION_PE32,
+                     0,
+                     &AppBuffer,
+                     &AppSize
+                     );
+    if (EFI_ERROR (DirectStatus) || (AppBuffer == NULL)) {
+      DEBUG ((EFI_D_ERROR, "%a: Failed to get PaganiLinuxBoot section: %r\n", __FUNCTION__, DirectStatus));
+      return;
+    }
+
+    DirectStatus = gBS->LoadImage (
+                         FALSE,
+                         gImageHandle,
+                         &mDirectEndDevicePath,
+                         AppBuffer,
+                         AppSize,
+                         &DirectHandle
+                         );
+    if (EFI_ERROR (DirectStatus)) {
+      DEBUG ((EFI_D_ERROR, "%a: Failed to load PaganiLinuxBoot: %r\n", __FUNCTION__, DirectStatus));
+      FreePool (AppBuffer);
+      return;
+    }
+
+    DirectStatus = gBS->StartImage (DirectHandle, NULL, NULL);
+    if (EFI_ERROR (DirectStatus)) {
+      DEBUG ((EFI_D_ERROR, "%a: PaganiLinuxBoot returned: %r\n", __FUNCTION__, DirectStatus));
+    }
+
+    FreePool (AppBuffer);
+  }
 }
 
 VOID
