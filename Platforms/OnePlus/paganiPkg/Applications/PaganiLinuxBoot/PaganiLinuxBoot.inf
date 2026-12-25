@@ -23,6 +23,7 @@
 
 [LibraryClasses]
   UefiApplicationEntryPoint
+  UefiBootManagerLib
   UefiBootServicesTableLib
   UefiLib
   BaseLib
@@ -36,6 +37,7 @@
 [Guids]
   gFdtTableGuid
   gDtPlatformDefaultDtbFileGuid
+  gEfiFileInfoGuid
   gPaganiEmbeddedPayloadHobGuid
   gPaganiLinuxBootAppFileGuid
 
@@ -43,3 +45,4 @@
   gEfiLoadedImageProtocolGuid
   gEfiLoadFile2ProtocolGuid
   gEfiDevicePathProtocolGuid
+  gEfiSimpleFileSystemProtocolGuid
